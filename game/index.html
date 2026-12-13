@@ -1,0 +1,48 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Aube sur le Lac — Pêche</title>
+<style>body{margin:0;background:#0b2a3a;color:#fff;font-family:system-ui}canvas{display:block;margin:auto}
+#hud{position:fixed;top:8px;left:8px;background:#000a;padding:10px 14px;border-radius:12px;line-height:1.5;z-index:2}
+#log{position:fixed;right:8px;top:8px;background:#000a;padding:10px 14px;border-radius:12px;max-width:260px;z-index:2}
+button{background:#e9c46a;border:0;border-radius:8px;padding:4px 10px;cursor:pointer;font-weight:700}</style></head>
+<body><div id="hud">🎣 <b>Aube sur le Lac</b><br>Prises: <span id="c">0</span> · Valeur du jour: <span id="v">0</span> 🪙 · Combo ×<span id="cb">1</span><br>
+Temps restant: <span id="tm">90</span>s<br>Clique / Espace: lancer · ←→: viser · R: relancer<br>
+<button id="sell">Vendre à la boutique</button> <span id="bank"></span></div>
+<div id="log"><b>Journal &amp; boutique</b><div id="items">Aucune prise… le lac attend.</div></div>
+<canvas id="g" width="960" height="600"></canvas>
+<script>
+const cv=document.getElementById('g'),x=cv.getContext('2d');
+let t=0,hook=null,fish=[],caught=0,value=0,bank=0,combo=1,aim=560,log=[],timeLeft=90,over=false;
+const kinds=[['Perche',8,'#f4a261'],['Brochet',25,'#2a9d8f'],['Carpe dorée',60,'#e9c46a'],['Truite arc-en-ciel',40,'#ef476f'],['Silure géant',120,'#9b8ec4']];
+function spawn(){const k=kinds[Math.floor(Math.random()*5)];return{x:Math.random()*880+40,y:340+Math.random()*220,s:Math.random()*1.6+.6,d:Math.random()<.5?-1:1,k,w:(0.4+Math.random()*4).toFixed(1)}}
+for(let i=0;i<14;i++)fish.push(spawn());
+function drawFish(f){x.save();x.translate(f.x,f.y);x.scale(f.d,1);x.fillStyle=f.k[2];x.beginPath();x.ellipse(0,0,27,12,0,0,7);x.fill();
+x.beginPath();x.moveTo(-25,0);x.lineTo(-42,-13);x.lineTo(-42,13);x.fill();x.fillStyle='#fff';x.beginPath();x.arc(14,-3,4,0,7);x.fill();
+x.fillStyle='#000';x.beginPath();x.arc(15,-3,2,0,7);x.fill();x.restore()}
+function draw(){t++;let grd=x.createLinearGradient(0,0,0,300);grd.addColorStop(0,'#ffe3b3');grd.addColorStop(1,'#8fd0e8');x.fillStyle=grd;x.fillRect(0,0,960,300);
+x.fillStyle='#ffdf6b';x.beginPath();x.arc(835,78,42,0,7);x.fill();
+x.fillStyle='#5b8c5a';x.beginPath();x.moveTo(0,300);x.lineTo(180,190);x.lineTo(360,300);x.lineTo(560,210);x.lineTo(760,300);x.lineTo(960,220);x.lineTo(960,300);x.fill();
+x.fillStyle='#14607e';x.fillRect(0,300,960,300);
+x.strokeStyle='#ffffff55';x.lineWidth=2;for(let i=0;i<8;i++){x.beginPath();for(let px=0;px<960;px+=16){let py=315+i*36+Math.sin(px/60+t/18+i)*4;px?x.lineTo(px,py):x.moveTo(px,py)}x.stroke()}
+x.fillStyle='#8b5a2b';x.fillRect(55,286,235,14);x.fillRect(90,300,14,62);x.fillRect(240,300,14,62);
+x.font='62px serif';x.fillText('🧍',148,292);x.font='30px serif';x.fillText('🪣',232,292);
+x.strokeStyle='#333';x.lineWidth=4;x.beginPath();x.moveTo(205,245);x.lineTo(aim,178);x.stroke();
+fish.forEach(f=>{f.x+=f.s*f.d;if(f.x<45||f.x>915)f.d*=-1;drawFish(f)});
+if(hook){x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.moveTo(aim,178);x.lineTo(hook.x,hook.y);x.stroke();x.font='24px serif';x.fillText('🪝',hook.x-10,hook.y+8);
+ if(hook.fish){hook.fish.x=hook.x;hook.fish.y=hook.y+26;drawFish(hook.fish)}
+ hook.y+=hook.v;if(hook.y>555){hook.v=-4;combo=1;sync()}if(hook.y<300&&hook.v<0){if(hook.fish)land(hook.fish);hook=null}}
+if(over){x.fillStyle='#000c';x.fillRect(230,220,500,150);x.fillStyle='#fff';x.font='34px system-ui';x.fillText('Journée terminée !',330,275);x.font='22px system-ui';x.fillText(caught+' prises · '+value+' 🪙 · banque '+bank+' 🪙',330,320)}
+requestAnimationFrame(draw)}
+function sync(){document.getElementById('c').textContent=caught;document.getElementById('v').textContent=value;document.getElementById('cb').textContent=combo;document.getElementById('tm').textContent=timeLeft}
+function cast(){if(!hook&&!over)hook={x:aim,y:190,v:5,fish:null}}
+function land(f){const gain=f.k[1]*combo;caught++;value+=gain;log.unshift(f.k[0]+' '+f.w+'kg — '+gain+' 🪙 (×'+combo+')');combo=Math.min(5,combo+1);sync();
+document.getElementById('items').innerHTML=log.slice(0,8).join('<br>')+'<hr>Total boutique: <b>'+value+' 🪙</b>';
+const i=fish.indexOf(f);if(i>=0)fish.splice(i,1);fish.push(spawn())}
+let splashes=[];function splash(px,py){for(let i=0;i<14;i++)splashes.push({x:px,y:py,vx:(Math.random()-.5)*5,vy:-Math.random()*4-1,l:26})}
+function beep(fr){try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=fr;g.gain.value=.06;o.connect(g);g.connect(a.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.25);o.stop(a.currentTime+.26)}catch(e){}}
+setInterval(()=>{if(hook&&!hook.fish&&hook.v>0){let f=fish.find(f=>Math.abs(f.x-hook.x)<36&&Math.abs(f.y-hook.y)<28);if(f){hook.fish=f;hook.v=-3;splash(hook.x,305);beep(660)}}},100);
+setInterval(()=>{x.fillStyle='#cfefff';splashes=splashes.filter(s=>s.l-->0);splashes.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.vy+=.25;x.beginPath();x.arc(s.x,s.y,3,0,7);x.fill()})},40);
+setInterval(()=>{if(timeLeft>0){timeLeft--;sync()}else over=true},1000);
+document.getElementById('sell').onclick=()=>{bank+=value;value=0;log=[];document.getElementById('bank').textContent='Banque: '+bank+' 🪙';document.getElementById('items').innerHTML='Tout vendu ! Banque: <b>'+bank+' 🪙</b>';sync()};
+addEventListener('keydown',e=>{if(e.code=='Space'){e.preventDefault();cast()}if(e.key=='ArrowLeft')aim=Math.max(330,aim-24);if(e.key=='ArrowRight')aim=Math.min(920,aim+24);if(e.key=='r')hook=null});
+cv.onclick=e=>{aim=e.offsetX;cast()};draw();sync();setTimeout(cast,600);
+setTimeout(()=>{land({k:kinds[2],w:'2.4'});land({k:kinds[3],w:'1.1'});land({k:kinds[1],w:'3.0'});cast()},1800);
+</script></body></html>
